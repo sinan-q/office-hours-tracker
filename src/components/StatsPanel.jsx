@@ -162,25 +162,32 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
 
       {/* Quarterly Progress Ring Cards */}
       {visibleQuarters.map((q) => {
+        const targetPct = settings?.minAttendancePercentage ?? 80;
         const monthStats = q.months.map((item) => {
           const pctStr = calculateAttendancePercentage(calendarData, settings, new Date(item.y, item.m, 1));
-          const pct = pctStr === 'N/A' ? null : Math.round(parseFloat(pctStr));
-          return { ...item, pct };
+          const rawPct = pctStr === 'N/A' ? null : parseFloat(pctStr);
+          const pct = rawPct === null ? null : Math.round(rawPct);
+          return { ...item, rawPct, pct };
         });
-        const validPcts = monthStats.filter((m) => m.pct !== null).map((m) => m.pct);
-        const qAvg = validPcts.length > 0
-          ? Math.round(validPcts.reduce((a, b) => a + b, 0) / validPcts.length)
+        const validRawPcts = monthStats.filter((m) => m.rawPct !== null).map((m) => m.rawPct);
+        const qAvgRaw = validRawPcts.length > 0
+          ? validRawPcts.reduce((a, b) => a + b, 0) / validRawPcts.length
           : null;
+        const qAvg = qAvgRaw !== null ? Math.round(qAvgRaw) : null;
+        const qBarColor = qAvgRaw !== null && qAvgRaw < targetPct ? 'bg-[#dc2626]' : 'bg-[#4f85d9]';
 
         return (
           <div key={q.name} className="surface-card overflow-hidden">
             <div className="px-3 py-2 bg-[#f8f9fa] border-b border-[#e5e7eb] flex items-center justify-between">
               <span className="text-xs font-semibold text-[#1f2937]">{q.name}</span>
               {qAvg !== null && (
-                <div className="flex items-center gap-2">
+                <div
+                  className="flex items-center gap-2"
+                  title={`Quarter average: ${qAvgRaw.toFixed(2)}%`}
+                >
                   <div className="w-14 h-1.5 bg-[#e5e7eb] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#4f85d9] rounded-full"
+                      className={`h-full ${qBarColor} rounded-full`}
                       style={{ width: `${Math.min(100, qAvg)}%` }}
                     />
                   </div>
@@ -192,15 +199,18 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
             <div className="p-3 flex items-center justify-around gap-1">
               {monthStats.map((m) => {
                 const pct = m.pct ?? 0;
+                const isBelowTarget = m.rawPct !== null && m.rawPct < targetPct;
+                const ringColor = isBelowTarget ? 'rgb(220, 38, 38)' : 'rgb(79, 133, 217)';
                 const isSelectedMonth = m.m === month && m.y === year;
                 return (
                   <div key={m.label} className="flex flex-col items-center gap-1.5">
                     <div
                       role="img"
                       aria-label={`${m.label} WFO index ${m.pct !== null ? `${pct}%` : 'not available'}`}
+                      title={m.rawPct !== null ? `${m.label}: ${m.rawPct.toFixed(2)}%` : `${m.label}: N/A`}
                       className="progress-ring"
                       style={{
-                        background: `conic-gradient(rgb(79, 133, 217) ${pct}%, rgb(233, 233, 233) ${pct}%)`
+                        background: `conic-gradient(${ringColor} ${pct}%, rgb(233, 233, 233) ${pct}%)`
                       }}
                     >
                       <span className="progress-value font-mono">
