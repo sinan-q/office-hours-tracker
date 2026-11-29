@@ -82,7 +82,7 @@ export const calculateCompOffBalances = (compOffSettings = {}, calendarData = {}
 
   const earned = earnedDates.length;
   const used = usedDates.length;
-  const available = Math.max(0, startingBalance + earned - used);
+  const available = startingBalance + earned - used;
   const pairings = buildFifoPairings(startingBalance, earnedDates, usedDates);
 
   return {

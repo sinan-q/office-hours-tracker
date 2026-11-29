@@ -276,16 +276,45 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
             <span className="text-[#6b7280]">WFH</span>
             <span className="font-mono font-medium text-[#111827]">{exceptionStats.available}/{exceptionStats.quota}</span>
           </div>
-          <div className="bg-[#f8f9fa] border border-[#e5e7eb] rounded px-2 py-1.5 flex items-center justify-between">
+          <div
+            className={`border rounded px-2 py-1.5 flex items-center justify-between ${
+              compOffBalances.available < 0
+                ? 'bg-[#fff5f5] border-[#fecaca]'
+                : 'bg-[#f8f9fa] border-[#e5e7eb]'
+            }`}
+          >
             <span className="text-[#6b7280]">CO</span>
-            <span className="font-mono font-medium text-[#111827]">{compOffBalances.available}</span>
+            <span className={`font-mono font-medium ${compOffBalances.available < 0 ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
+              {compOffBalances.available}
+            </span>
           </div>
-          {Object.keys(LEAVE_TYPES).map((code) => (
-            <div key={code} className="bg-[#f8f9fa] border border-[#e5e7eb] rounded px-2 py-1.5 flex items-center justify-between">
-              <span className="text-[#6b7280]">{code}</span>
-              <span className="font-mono font-medium text-[#111827]">{leaveBalances[code]?.available ?? 0}</span>
-            </div>
-          ))}
+          {Object.keys(LEAVE_TYPES).map((code) => {
+            const avail = leaveBalances[code]?.available ?? 0;
+            const futureMin = leaveBalances[code]?.futureMin ?? null;
+            const isNegative = avail < 0;
+            const hasFutureOverdraw = !isNegative && futureMin !== null && futureMin < 0;
+            return (
+              <div
+                key={code}
+                title={hasFutureOverdraw ? `Projected balance drops to ${futureMin} in a future quarter` : undefined}
+                className={`border rounded px-2 py-1.5 flex items-center justify-between ${
+                  isNegative
+                    ? 'bg-[#fff5f5] border-[#fecaca]'
+                    : hasFutureOverdraw
+                      ? 'bg-[#fffbeb] border-[#fde68a]'
+                      : 'bg-[#f8f9fa] border-[#e5e7eb]'
+                }`}
+              >
+                <span className="text-[#6b7280]">{code}</span>
+                <span className={`font-mono font-medium ${isNegative ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
+                  {avail}
+                  {hasFutureOverdraw && (
+                    <span className="ml-1 text-[10px] text-[#dc2626]">({futureMin})</span>
+                  )}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </aside>
@@ -409,15 +438,19 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
               {Object.keys(LEAVE_TYPES).map((code) => {
                 const type = LEAVE_TYPES[code];
                 const data = leaveBalances[code];
-                const isExhausted = data.available <= 0;
+                const isNegative = data.available < 0;
+                const isExhausted = data.available === 0;
+                const hasFutureOverdraw = !isNegative && data.futureMin !== null && data.futureMin < 0;
 
                 return (
                   <div
                     key={code}
                     className={`p-3 rounded-lg border transition-colors ${
-                      isExhausted
-                        ? 'bg-[#f3f4f6] border-[#e5e7eb] text-[#9ca3af]'
-                        : 'bg-white border-[#e5e7eb]'
+                      isNegative
+                        ? 'bg-[#fff5f5] border-[#fecaca]'
+                        : isExhausted
+                          ? 'bg-[#f3f4f6] border-[#e5e7eb] text-[#9ca3af]'
+                          : 'bg-white border-[#e5e7eb]'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs font-medium mb-1">
@@ -427,10 +460,19 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
                       </span>
                     </div>
                     <div className="flex items-baseline gap-1">
-                      <span className={`text-xl font-medium font-mono tabular-nums ${isExhausted ? 'text-[#9ca3af]' : 'text-[#111827]'}`}>
+                      <span
+                        className={`text-xl font-medium font-mono tabular-nums ${
+                          isNegative ? 'text-[#dc2626]' : isExhausted ? 'text-[#9ca3af]' : 'text-[#111827]'
+                        }`}
+                      >
                         {data.available}
                       </span>
                       <span className="text-xs text-[#6b7280]">days</span>
+                      {hasFutureOverdraw && (
+                        <span className="ml-auto text-[11px] font-mono font-medium text-[#dc2626]">
+                          Later: {data.futureMin}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[#6b7280] mt-1 flex justify-between tabular-nums">
                       <span>Used: {data.used}</span>
@@ -489,7 +531,15 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
 
             <div className="flex items-baseline justify-between tabular-nums">
               <div className="flex items-baseline gap-1.5">
-                <span className={`text-2xl font-medium font-mono ${compOffBalances.isExhausted ? 'text-[#9ca3af]' : 'text-[#111827]'}`}>
+                <span
+                  className={`text-2xl font-medium font-mono ${
+                    compOffBalances.available < 0
+                      ? 'text-[#dc2626]'
+                      : compOffBalances.isExhausted
+                        ? 'text-[#9ca3af]'
+                        : 'text-[#111827]'
+                  }`}
+                >
                   {compOffBalances.available}
                 </span>
                 <span className="text-xs text-[#6b7280]">days available</span>

@@ -118,29 +118,25 @@ export const calculateLeaveBalances = (settings, calendarData, targetDate = new 
   const startingCL = parseFloat(leaveSettings?.CL?.startingBalance) || 0;
   const startingFL = parseFloat(leaveSettings?.FL?.startingBalance) || 0;
 
-  const accrualEL = resolveAccrual(leaveSettings?.EL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.EL);
-  const accrualSL = resolveAccrual(leaveSettings?.SL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.SL);
-  const accrualCL = resolveAccrual(leaveSettings?.CL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.CL);
-  const accrualFL = resolveAccrual(leaveSettings?.FL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.FL);
+  const accruals = {
+    EL: resolveAccrual(leaveSettings?.EL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.EL),
+    SL: resolveAccrual(leaveSettings?.SL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.SL),
+    CL: resolveAccrual(leaveSettings?.CL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.CL),
+    FL: resolveAccrual(leaveSettings?.FL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.FL)
+  };
+  const starting = {
+    EL: startingEL,
+    SL: startingSL,
+    CL: startingCL,
+    FL: startingFL
+  };
 
-  // Build a timeline of all events strictly after asOfDate up to targetDate
+  // Build a timeline of all events strictly after asOfDate
   const events = [];
-
-  // 1. Add Quarter Milestones
-  const quarterMilestones = getQuarterMilestones(asOfDateStr, targetDateStr);
-  quarterMilestones.forEach((mDate) => {
-    events.push({
-      date: mDate,
-      type: 'QUARTER_ACCRUAL',
-      isJan1: mDate.endsWith('-01-01'),
-      isApr1: mDate.endsWith('-04-01')
-    });
-  });
-
-  // 2. Add Leave Usages
   let totalUsed = { EL: 0, SL: 0, CL: 0, FL: 0 };
-  let currentPeriodUsed = { EL: 0, SL: 0, CL: 0, FL: 0 };
+  let maxLeaveDateStr = '';
 
+  // 1. Add Leave Usages (track up to targetDateStr for used, and beyond for future overdraw detection)
   if (calendarData) {
     Object.keys(calendarData).forEach((year) => {
       Object.keys(calendarData[year]).forEach((month) => {
@@ -148,12 +144,8 @@ export const calculateLeaveBalances = (settings, calendarData, targetDate = new 
           const dayEntry = calendarData[year][month][day];
           const dateStr = `${year}-${month}-${day}`;
 
-          // Leaves on or after asOfDateStr and up to targetDateStr are active leaves and deduct from balance
-          // Leaves strictly before asOfDateStr are historical; leaves after targetDateStr are future planned leaves
           const isAfterOrOnAsOf = !asOfDateStr || dateStr >= asOfDateStr;
-          const isOnOrBeforeTarget = !targetDateStr || dateStr <= targetDateStr;
-
-          if (isAfterOrOnAsOf && isOnOrBeforeTarget && dayEntry.status === 'LEAVE') {
+          if (isAfterOrOnAsOf && dayEntry.status === 'LEAVE') {
             const cat = dayEntry.leaveCategory;
             if (cat && LEAVE_TYPES[cat]) {
               const duration = parseFloat(dayEntry.leaveDuration) || 1.0;
@@ -163,13 +155,32 @@ export const calculateLeaveBalances = (settings, calendarData, targetDate = new 
                 category: cat,
                 duration: duration
               });
-              totalUsed[cat] += duration;
+              if (!targetDateStr || dateStr <= targetDateStr) {
+                totalUsed[cat] += duration;
+              }
+              if (dateStr > maxLeaveDateStr) {
+                maxLeaveDateStr = dateStr;
+              }
             }
           }
         });
       });
     });
   }
+
+  // 2. Add Quarter Milestones up to the later of targetDateStr and maxLeaveDateStr
+  const maxDateStr = maxLeaveDateStr && (!targetDateStr || maxLeaveDateStr > targetDateStr)
+    ? maxLeaveDateStr
+    : targetDateStr;
+  const quarterMilestones = getQuarterMilestones(asOfDateStr, maxDateStr);
+  quarterMilestones.forEach((mDate) => {
+    events.push({
+      date: mDate,
+      type: 'QUARTER_ACCRUAL',
+      isJan1: mDate.endsWith('-01-01'),
+      isApr1: mDate.endsWith('-04-01')
+    });
+  });
 
   // Sort events chronologically. On the same date, process QUARTER_ACCRUAL before LEAVE_TAKEN
   events.sort((a, b) => {
@@ -180,89 +191,85 @@ export const calculateLeaveBalances = (settings, calendarData, targetDate = new 
   });
 
   // 3. Process events chronologically
-  let runningEL = Math.min(startingEL, 45);
-  let runningSL = Math.min(startingSL, 45);
-  let runningCL = startingCL;
-  let runningFL = startingFL;
+  const running = {
+    EL: Math.min(startingEL, 45),
+    SL: Math.min(startingSL, 45),
+    CL: startingCL,
+    FL: startingFL
+  };
 
-  let totalAccrued = { EL: 0, SL: 0, CL: 0, FL: 0 };
-  let totalLapsed = { EL: 0, SL: 0, CL: 0, FL: 0 };
+  const totalAccrued = { EL: 0, SL: 0, CL: 0, FL: 0 };
+  const totalLapsed = { EL: 0, SL: 0, CL: 0, FL: 0 };
+  const minFuture = { EL: null, SL: null, CL: null, FL: null };
+  let snapshotAtTarget = null;
 
   events.forEach((ev) => {
+    const isFuture = Boolean(targetDateStr && ev.date > targetDateStr);
+    if (isFuture && snapshotAtTarget === null) {
+      snapshotAtTarget = {
+        available: { ...running },
+        accrued: { ...totalAccrued },
+        lapsed: { ...totalLapsed }
+      };
+    }
+
     if (ev.type === 'QUARTER_ACCRUAL') {
-      // Lapsing:
+      // Lapsing (only positive unused balance lapses; negative overdraws reset to 0 on lapse boundary)
       if (ev.isJan1) {
-        totalLapsed.FL += runningFL;
-        runningFL = 0;
-        currentPeriodUsed.FL = 0;
+        if (!isFuture) totalLapsed.FL += Math.max(0, running.FL);
+        running.FL = 0;
       }
       if (ev.isApr1) {
-        totalLapsed.CL += runningCL;
-        runningCL = 0;
-        currentPeriodUsed.CL = 0;
+        if (!isFuture) totalLapsed.CL += Math.max(0, running.CL);
+        running.CL = 0;
       }
 
-      // Accruals:
-      runningEL = Math.min(runningEL + accrualEL, 45);
-      totalAccrued.EL += accrualEL;
-
-      runningSL = Math.min(runningSL + accrualSL, 45);
-      totalAccrued.SL += accrualSL;
-
-      runningCL += accrualCL;
-      totalAccrued.CL += accrualCL;
-
+      // Accruals
+      running.EL = Math.min(running.EL + accruals.EL, 45);
+      running.SL = Math.min(running.SL + accruals.SL, 45);
+      running.CL += accruals.CL;
       if (ev.isJan1) {
-        runningFL += accrualFL;
-        totalAccrued.FL += accrualFL;
+        running.FL += accruals.FL;
+      }
+
+      if (!isFuture) {
+        totalAccrued.EL += accruals.EL;
+        totalAccrued.SL += accruals.SL;
+        totalAccrued.CL += accruals.CL;
+        if (ev.isJan1) totalAccrued.FL += accruals.FL;
       }
     } else if (ev.type === 'LEAVE_TAKEN') {
       const cat = ev.category;
-      const dur = ev.duration;
+      running[cat] -= ev.duration;
 
-      if (cat === 'EL') runningEL = Math.max(0, runningEL - dur);
-      if (cat === 'SL') runningSL = Math.max(0, runningSL - dur);
-      if (cat === 'CL') runningCL = Math.max(0, runningCL - dur);
-      if (cat === 'FL') runningFL = Math.max(0, runningFL - dur);
-
-      currentPeriodUsed[cat] += dur;
+      if (isFuture) {
+        minFuture[cat] = minFuture[cat] === null
+          ? running[cat]
+          : Math.min(minFuture[cat], running[cat]);
+      }
     }
   });
 
-  return {
-    EL: {
-      starting: startingEL,
-      quarterlyAccrual: accrualEL,
-      accrued: totalAccrued.EL,
-      lapsed: totalLapsed.EL,
-      used: totalUsed.EL,
-      available: runningEL
-    },
-    SL: {
-      starting: startingSL,
-      quarterlyAccrual: accrualSL,
-      accrued: totalAccrued.SL,
-      lapsed: totalLapsed.SL,
-      used: totalUsed.SL,
-      available: runningSL
-    },
-    CL: {
-      starting: startingCL,
-      quarterlyAccrual: accrualCL,
-      accrued: totalAccrued.CL,
-      lapsed: totalLapsed.CL,
-      used: totalUsed.CL,
-      available: runningCL
-    },
-    FL: {
-      starting: startingFL,
-      quarterlyAccrual: accrualFL,
-      accrued: totalAccrued.FL,
-      lapsed: totalLapsed.FL,
-      used: totalUsed.FL,
-      available: runningFL
-    }
-  };
+  if (snapshotAtTarget === null) {
+    snapshotAtTarget = {
+      available: { ...running },
+      accrued: { ...totalAccrued },
+      lapsed: { ...totalLapsed }
+    };
+  }
+
+  return Object.keys(LEAVE_TYPES).reduce((acc, code) => {
+    acc[code] = {
+      starting: starting[code],
+      quarterlyAccrual: accruals[code],
+      accrued: snapshotAtTarget.accrued[code],
+      lapsed: snapshotAtTarget.lapsed[code],
+      used: totalUsed[code],
+      available: snapshotAtTarget.available[code],
+      futureMin: minFuture[code]
+    };
+    return acc;
+  }, {});
 };
 
 /**
