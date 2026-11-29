@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { processImportedJson, checkHasUpcomingDays } from '../services/jsonImportService';
-import { saveData, getData } from '../services/supabaseStorageService';
+import { saveData, getData } from '../services/unifiedStorageService';
 import { IconClose, IconCalendar, IconUpload, IconDownload } from './Icons';
 
 const DataManager = ({ appData, onImport, onClose }) => {
@@ -10,9 +10,18 @@ const DataManager = ({ appData, onImport, onClose }) => {
   const [pendingImport, setPendingImport] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const handleExport = () => {
-    getData().then((data) => {
-      const dataStr = JSON.stringify(data, null, 2);
+  const handleExport = async () => {
+    setErrorMessage('');
+    try {
+      const exportPayload = appData?.calendarData && appData?.settings
+        ? appData
+        : (await getData())?.data;
+
+      if (!exportPayload) {
+        throw new Error('No data available to export');
+      }
+
+      const dataStr = JSON.stringify(exportPayload, null, 2);
       const blob = new Blob([dataStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -21,8 +30,11 @@ const DataManager = ({ appData, onImport, onClose }) => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    });
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error('Error exporting JSON backup:', error);
+      setErrorMessage(error.message || 'Failed to download JSON backup');
+    }
   };
 
   const handleImportClick = () => {
@@ -39,10 +51,15 @@ const DataManager = ({ appData, onImport, onClose }) => {
         today.setHours(0, 0, 0, 0);
 
         if (replaceUpcomingAsEmpty) {
-          const mergedCalendar = { ...appData?.calendarData, ...jsonData.calendarData };
+          const mergedCalendar = { ...appData?.calendarData };
+          Object.keys(jsonData.calendarData || {}).forEach((yStr) => {
+            mergedCalendar[yStr] = { ...(mergedCalendar[yStr] || {}), ...jsonData.calendarData[yStr] };
+          });
           Object.keys(mergedCalendar).forEach((yStr) => {
-            Object.keys(mergedCalendar[yStr] || {}).forEach((mStr) => {
-              Object.keys(mergedCalendar[yStr][mStr] || {}).forEach((dStr) => {
+            mergedCalendar[yStr] = { ...(mergedCalendar[yStr] || {}) };
+            Object.keys(mergedCalendar[yStr]).forEach((mStr) => {
+              mergedCalendar[yStr][mStr] = { ...(mergedCalendar[yStr][mStr] || {}) };
+              Object.keys(mergedCalendar[yStr][mStr]).forEach((dStr) => {
                 const dDate = new Date(parseInt(yStr), parseInt(mStr) - 1, parseInt(dStr));
                 dDate.setHours(0, 0, 0, 0);
                 if (dDate > today) {
@@ -76,16 +93,21 @@ const DataManager = ({ appData, onImport, onClose }) => {
         } else {
           const mergedCalendar = { ...appData?.calendarData };
           Object.keys(jsonData.calendarData || {}).forEach((yStr) => {
-            if (!mergedCalendar[yStr]) mergedCalendar[yStr] = {};
+            mergedCalendar[yStr] = { ...(mergedCalendar[yStr] || {}) };
             Object.keys(jsonData.calendarData[yStr] || {}).forEach((mStr) => {
-              if (!mergedCalendar[yStr][mStr]) mergedCalendar[yStr][mStr] = {};
+              mergedCalendar[yStr][mStr] = { ...(mergedCalendar[yStr][mStr] || {}) };
               Object.keys(jsonData.calendarData[yStr][mStr] || {}).forEach((dStr) => {
                 const dDate = new Date(parseInt(yStr), parseInt(mStr) - 1, parseInt(dStr));
                 dDate.setHours(0, 0, 0, 0);
                 const isUpcoming = dDate > today;
                 const existingEntry = appData?.calendarData?.[yStr]?.[mStr]?.[dStr];
+                const hasExistingPlan = Boolean(
+                  existingEntry &&
+                  existingEntry.status !== 'EMPTY' &&
+                  !(existingEntry.status === 'WEEKEND' && !existingEntry.earnedCompOff)
+                );
 
-                if (isUpcoming && existingEntry) {
+                if (isUpcoming && hasExistingPlan) {
                   mergedCalendar[yStr][mStr][dStr] = existingEntry;
                 } else {
                   mergedCalendar[yStr][mStr][dStr] = jsonData.calendarData[yStr][mStr][dStr];
