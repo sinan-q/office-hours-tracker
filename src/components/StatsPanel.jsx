@@ -2,10 +2,9 @@ import React from 'react';
 import {
   calculateAttendancePercentage,
   calculateAvgHoursTillYesterday,
-  calculateAvgHoursNeeded,
-  calculateDaysCanSkip
+  calculateHoursBank
 } from '../services/statsService';
-import { calculateLeaveBalances, LEAVE_TYPES } from '../services/leaveService';
+import { calculateLeaveBalances, getEndOfQuarter, LEAVE_TYPES } from '../services/leaveService';
 import { calculateExceptionStats } from '../services/exceptionService';
 import { calculateCompOffBalances } from '../services/compOffService';
 import { IconChevronDown, IconClose } from './Icons';
@@ -17,9 +16,10 @@ export const StatsStrip = ({ appData, currentDate, onOpenDrawer }) => {
   const { calendarData, settings } = appData;
   const attendancePercentage = calculateAttendancePercentage(calendarData, settings, currentDate);
   const avgHoursTillYesterday = calculateAvgHoursTillYesterday(calendarData, settings, currentDate);
+  const hoursBank = calculateHoursBank(calendarData, settings, currentDate);
   const exceptionStats = calculateExceptionStats(calendarData, currentDate);
   const compOffBalances = calculateCompOffBalances(settings?.compOffSettings, calendarData);
-  const leaveBalances = calculateLeaveBalances(settings, calendarData);
+  const leaveBalances = calculateLeaveBalances(settings, calendarData, getEndOfQuarter(currentDate));
 
   const attValue = attendancePercentage === 'N/A' ? null : parseFloat(attendancePercentage);
   const attColor = attValue === null
@@ -77,6 +77,16 @@ export const StatsStrip = ({ appData, currentDate, onOpenDrawer }) => {
             {avgHoursTillYesterday === 'N/A' ? '—' : avgHoursTillYesterday}
           </div>
         </div>
+
+        {/* Hours Bank */}
+        {hoursBank !== null && (
+          <div>
+            <div className="text-xs text-[#6b7280]">Hours bank</div>
+            <div className={`text-sm font-medium font-mono ${hoursBank.minutes >= 0 ? 'text-[#16a34a]' : 'text-[#dc2626]'}`}>
+              {hoursBank.formatted}
+            </div>
+          </div>
+        )}
 
         {/* WFH & Comp Off */}
         <div className="flex items-center gap-4">
@@ -137,9 +147,8 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
   }
 
   const avgHoursTillYesterday = calculateAvgHoursTillYesterday(calendarData, settings, currentDate);
-  const avgHoursNeeded = calculateAvgHoursNeeded(calendarData, settings, currentDate);
-  const daysCanSkip = calculateDaysCanSkip(calendarData, settings, currentDate);
-  const leaveBalances = calculateLeaveBalances(settings, calendarData);
+  const hoursBank = calculateHoursBank(calendarData, settings, currentDate);
+  const leaveBalances = calculateLeaveBalances(settings, calendarData, getEndOfQuarter(currentDate));
   const exceptionStats = calculateExceptionStats(calendarData, currentDate);
   const compOffBalances = calculateCompOffBalances(settings?.compOffSettings, calendarData);
 
@@ -213,19 +222,15 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
       <div className="surface-card p-3 space-y-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="text-[#6b7280]">Avg hours</span>
-          <span className="font-mono font-medium text-[#111827]">{avgHoursTillYesterday}</span>
+          <span className="font-mono font-medium text-[#111827]">
+            {avgHoursTillYesterday === 'N/A' ? '—' : avgHoursTillYesterday}
+          </span>
         </div>
-        {avgHoursNeeded?.average !== null && (
+        {hoursBank !== null && (
           <div className="flex items-center justify-between text-xs">
-            <span className="text-[#6b7280]">Needed ({avgHoursNeeded.remainingDays}d)</span>
-            <span className="font-mono font-medium text-[#111827]">{avgHoursNeeded.average}</span>
-          </div>
-        )}
-        {daysCanSkip !== null && (
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-[#6b7280]">{daysCanSkip.needShowDays ? 'Extra days needed' : 'Days can skip'}</span>
-            <span className={`font-mono font-medium ${daysCanSkip.needShowDays ? 'text-[#dc2626]' : 'text-[#16a34a]'}`}>
-              {daysCanSkip.needShowDays ? `${daysCanSkip.needShowDays}d` : `${daysCanSkip.canSkip}d`}
+            <span className="text-[#6b7280]">Hours bank</span>
+            <span className={`font-mono font-medium ${hoursBank.minutes >= 0 ? 'text-[#16a34a]' : 'text-[#dc2626]'}`}>
+              {hoursBank.formatted}
             </span>
           </div>
         )}
@@ -274,9 +279,8 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
 
   const attendancePercentage = calculateAttendancePercentage(calendarData, settings, currentDate);
   const avgHoursTillYesterday = calculateAvgHoursTillYesterday(calendarData, settings, currentDate);
-  const avgHoursNeeded = calculateAvgHoursNeeded(calendarData, settings, currentDate);
-  const daysCanSkip = calculateDaysCanSkip(calendarData, settings, currentDate);
-  const leaveBalances = calculateLeaveBalances(settings, calendarData);
+  const hoursBank = calculateHoursBank(calendarData, settings, currentDate);
+  const leaveBalances = calculateLeaveBalances(settings, calendarData, getEndOfQuarter(currentDate));
   const exceptionStats = calculateExceptionStats(calendarData, currentDate);
   const compOffBalances = calculateCompOffBalances(settings?.compOffSettings, calendarData);
 
@@ -327,7 +331,7 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
           </div>
 
           {/* Top-level stats row */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {/* Attendance */}
             <div className="surface-card p-3 bg-[#f9fafb]">
               <div className="text-xs text-[#6b7280] mb-1">Attendance</div>
@@ -343,7 +347,7 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
             <div className="surface-card p-3 bg-[#f9fafb]">
               <div className="text-xs text-[#6b7280] mb-1">Average hours</div>
               <div className={`text-2xl font-medium font-mono tabular-nums ${getAvgHoursColor()}`}>
-                {avgHoursTillYesterday}
+                {avgHoursTillYesterday === 'N/A' ? '—' : avgHoursTillYesterday}
               </div>
               {avgHoursTillYesterday !== 'N/A' && (
                 <div className="text-xs text-[#6b7280] mt-1 tabular-nums">
@@ -352,45 +356,16 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
               )}
             </div>
 
-            {/* Hours Needed */}
-            {avgHoursNeeded?.average !== null && (
+            {/* Hours Bank */}
+            {hoursBank !== null && (
               <div className="surface-card p-3 bg-[#f9fafb]">
-                <div className="text-xs text-[#6b7280] mb-1">
-                  Hours needed ({avgHoursNeeded.remainingDays}d left)
-                </div>
-                <div className="text-2xl font-medium font-mono text-[#111827] tabular-nums">
-                  {avgHoursNeeded.average}
+                <div className="text-xs text-[#6b7280] mb-1">Hours bank</div>
+                <div className={`text-2xl font-medium font-mono tabular-nums ${hoursBank.minutes >= 0 ? 'text-[#16a34a]' : 'text-[#dc2626]'}`}>
+                  {hoursBank.formatted}
                 </div>
                 <div className="text-xs text-[#6b7280] mt-1 tabular-nums">
-                  Total required: {avgHoursNeeded.totalNeeded}
+                  Across {hoursBank.loggedDays}d logged
                 </div>
-              </div>
-            )}
-
-            {/* Days Can Skip */}
-            {daysCanSkip !== null && (
-              <div className="surface-card p-3 bg-[#f9fafb]">
-                {daysCanSkip.needShowDays ? (
-                  <>
-                    <div className="text-xs text-[#6b7280] mb-1">Extra days needed</div>
-                    <div className="text-2xl font-medium font-mono text-[#dc2626] tabular-nums">
-                      {daysCanSkip.needShowDays}d
-                    </div>
-                    <div className="text-xs text-[#6b7280] mt-1">
-                      Weekend days required
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-xs text-[#6b7280] mb-1">Days can skip</div>
-                    <div className="text-2xl font-medium font-mono text-[#111827] tabular-nums">
-                      {daysCanSkip.canSkip}d
-                    </div>
-                    <div className="text-xs text-[#6b7280] mt-1 tabular-nums">
-                      {daysCanSkip.emptyDaysLeft - daysCanSkip.canSkip} remaining workdays
-                    </div>
-                  </>
-                )}
               </div>
             )}
           </div>

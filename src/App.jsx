@@ -7,7 +7,7 @@ import Settings from './components/Settings';
 import DataManager from './components/DataManager';
 import { IconSettings, IconMore, IconTransfer } from './components/Icons';
 import * as storageService from './services/unifiedStorageService';
-import { calculateLeaveBalances } from './services/leaveService';
+import { calculateLeaveBalances, getEndOfQuarter } from './services/leaveService';
 import { canSelectPersonalExigency, calculateExceptionStats } from './services/exceptionService';
 import { calculateCompOffBalances } from './services/compOffService';
 import { calculateAttendancePercentage } from './services/statsService';
@@ -244,6 +244,7 @@ function App() {
         newData.calendarData[year][month][day] = {
           status: nextStatus,
           time: nextTime,
+          location: existingEntry?.location ?? null,
           originalStatus: originalStatus,
           leaveCategory: nextStatus === 'LEAVE' ? origLeaveCategory : null,
           leaveDuration: nextStatus === 'LEAVE' ? origLeaveDuration : null,
@@ -366,6 +367,7 @@ function App() {
         newData.calendarData[year][month][day] = {
           status: nextStatus,
           time: nextTime,
+          location: existingEntry?.location ?? null,
           originalStatus: originalStatus,
           leaveCategory: nextStatus === 'LEAVE' ? nextLeaveCategory : null,
           leaveDuration: nextStatus === 'LEAVE' ? nextLeaveDuration : null,
@@ -467,6 +469,7 @@ function App() {
       newData.calendarData[year][month][day] = {
         status: dayData.status,
         time: dayData.time,
+        location: dayData.location ?? existingEntry?.location ?? null,
         originalStatus: originalStatus,
         leaveCategory: dayData.status === 'LEAVE' ? dayData.leaveCategory : null,
         leaveDuration: dayData.status === 'LEAVE' ? dayData.leaveDuration : null,
@@ -651,7 +654,7 @@ function App() {
     );
   }
 
-  const leaveBalances = appData ? calculateLeaveBalances(appData.settings, appData.calendarData) : {};
+  const leaveBalances = appData ? calculateLeaveBalances(appData.settings, appData.calendarData, getEndOfQuarter(currentDate)) : {};
   const exceptionStats = appData ? calculateExceptionStats(appData.calendarData, selectedDate || currentDate) : {};
   const compOffBalances = appData ? calculateCompOffBalances(appData.settings?.compOffSettings, appData.calendarData) : {};
 

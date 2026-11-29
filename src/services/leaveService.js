@@ -66,6 +66,15 @@ export const formatDateStr = (date) => {
 };
 
 /**
+ * Return a Date representing the last day of the given date's quarter (Mar 31, Jun 30, Sep 30, Dec 31).
+ */
+export const getEndOfQuarter = (date = new Date()) => {
+  const d = date instanceof Date ? date : new Date(date);
+  const quarterEndMonth = Math.floor(d.getMonth() / 3) * 3 + 3;
+  return new Date(d.getFullYear(), quarterEndMonth, 0);
+};
+
+/**
  * Generate all quarter boundaries (Jan 1, Apr 1, Jul 1, Oct 1)
  * occurring strictly after asOfDate up to and including targetDate.
  */
@@ -139,11 +148,12 @@ export const calculateLeaveBalances = (settings, calendarData, targetDate = new 
           const dayEntry = calendarData[year][month][day];
           const dateStr = `${year}-${month}-${day}`;
 
-          // Leaves on or after asOfDateStr are active leaves and deduct from balance
-          // Leaves strictly before asOfDateStr are historical and do not deduct
+          // Leaves on or after asOfDateStr and up to targetDateStr are active leaves and deduct from balance
+          // Leaves strictly before asOfDateStr are historical; leaves after targetDateStr are future planned leaves
           const isAfterOrOnAsOf = !asOfDateStr || dateStr >= asOfDateStr;
+          const isOnOrBeforeTarget = !targetDateStr || dateStr <= targetDateStr;
 
-          if (isAfterOrOnAsOf && dayEntry.status === 'LEAVE') {
+          if (isAfterOrOnAsOf && isOnOrBeforeTarget && dayEntry.status === 'LEAVE') {
             const cat = dayEntry.leaveCategory;
             if (cat && LEAVE_TYPES[cat]) {
               const duration = parseFloat(dayEntry.leaveDuration) || 1.0;
