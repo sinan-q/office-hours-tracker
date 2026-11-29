@@ -729,6 +729,7 @@ function App() {
               calendarData={appData.calendarData}
               selectedDate={selectedDate}
               paintMode={paintMode}
+              compOffPairings={compOffBalances.pairings}
               onSelectDay={handleSelectDay}
               onDayClick={handleSelectDay}
               onNavigate={handleNavigate}

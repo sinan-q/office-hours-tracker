@@ -7,6 +7,7 @@ const CalendarView = ({
   calendarData,
   selectedDate,
   paintMode,
+  compOffPairings = {},
   onSelectDay,
   onDayClick,
   onNavigate,
@@ -78,6 +79,7 @@ const CalendarView = ({
       date: `${yearStr}-${monthStr}-${dayStr}`,
       status: dayData.status,
       time: dayData.time,
+      location: dayData.location || null,
       originalStatus: dayData.originalStatus,
       leaveCategory: (dayData.status === 'LEAVE' ? dayData.leaveCategory : null) || dayData.originalLeaveCategory || null,
       leaveDuration: (dayData.status === 'LEAVE' ? dayData.leaveDuration : null) || dayData.originalLeaveDuration || null,
@@ -132,6 +134,7 @@ const CalendarView = ({
         isToday={isToday(day)}
         isSelected={isSelected}
         isPaintMode={isPaintActive}
+        compOffSource={compOffPairings?.[dayData.date]}
         onClick={() => onSelectDay(dayData.date)}
         onEdit={() => onDayEdit(dayData.date)}
       />

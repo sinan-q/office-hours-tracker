@@ -10,14 +10,38 @@
  */
 
 /**
- * Calculate Comp Off balances based on settings and calendarData
+ * Build FIFO pairings from applied COMP_OFF dates to their source
+ * (startingBalance first, then earliest earnedCompOff date strictly before the applied date).
+ */
+const buildFifoPairings = (startingBalance, earnedDates, usedDates) => {
+  let remainingOpening = Math.max(0, startingBalance);
+  let earnedIdx = 0;
+  const pairings = {};
+
+  for (const compOffDate of usedDates) {
+    if (remainingOpening >= 1) {
+      remainingOpening -= 1;
+      pairings[compOffDate] = { type: 'OPENING' };
+    } else if (earnedIdx < earnedDates.length && earnedDates[earnedIdx] < compOffDate) {
+      pairings[compOffDate] = { type: 'EARNED', date: earnedDates[earnedIdx] };
+      earnedIdx += 1;
+    } else {
+      pairings[compOffDate] = { type: 'UNMATCHED' };
+    }
+  }
+
+  return pairings;
+};
+
+/**
+ * Calculate Comp Off balances and FIFO pairings based on settings and calendarData
  */
 export const calculateCompOffBalances = (compOffSettings = {}, calendarData = {}) => {
   const startingBalance = parseFloat(compOffSettings?.startingBalance) || 0;
   const asOfDateStr = compOffSettings?.asOfDate || '';
 
-  let earned = 0;
-  let used = 0;
+  const earnedDates = [];
+  const usedDates = [];
 
   if (calendarData && typeof calendarData === 'object') {
     Object.keys(calendarData).forEach((year) => {
@@ -41,19 +65,25 @@ export const calculateCompOffBalances = (compOffSettings = {}, calendarData = {}
 
           // Check if marked to earn comp off (on Weekend, Holiday, etc.)
           if (entry.earnedCompOff === true) {
-            earned += 1;
+            earnedDates.push(dateStr);
           }
 
           // Check if consumed as Comp Off Exception
           if (entry.status === 'EXCEPTION' && entry.exceptionCategory === 'COMP_OFF') {
-            used += 1;
+            usedDates.push(dateStr);
           }
         });
       });
     });
   }
 
+  earnedDates.sort();
+  usedDates.sort();
+
+  const earned = earnedDates.length;
+  const used = usedDates.length;
   const available = Math.max(0, startingBalance + earned - used);
+  const pairings = buildFifoPairings(startingBalance, earnedDates, usedDates);
 
   return {
     startingBalance,
@@ -61,12 +91,15 @@ export const calculateCompOffBalances = (compOffSettings = {}, calendarData = {}
     earned,
     used,
     available,
-    isExhausted: available <= 0
+    isExhausted: available <= 0,
+    earnedDates,
+    usedDates,
+    pairings
   };
 };
 
 /**
- * Check if user can select Comp Off for a specific day
+ * Check if user can select Comp Off for a specific day (must have an available credit before dayDateStr)
  */
 export const canSelectCompOff = (compOffSettings = {}, calendarData = {}, dayDateStr, currentDayData = {}) => {
   const asOfDateStr = compOffSettings?.asOfDate || '';
@@ -77,12 +110,20 @@ export const canSelectCompOff = (compOffSettings = {}, calendarData = {}, dayDat
     return true;
   }
 
-  let effectiveAvailable = stats.available;
-
-  // Refund if this day is already counted as used Comp Off
+  // Already counted as used Comp Off
   if (currentDayData?.status === 'EXCEPTION' && currentDayData?.exceptionCategory === 'COMP_OFF') {
-    effectiveAvailable += 1;
+    return true;
   }
 
-  return effectiveAvailable >= 1;
+  if (stats.available < 1) {
+    return false;
+  }
+
+  if (!dayDateStr) {
+    return true;
+  }
+
+  const nextUsedDates = [...stats.usedDates, dayDateStr].sort();
+  const nextPairings = buildFifoPairings(stats.startingBalance, stats.earnedDates, nextUsedDates);
+  return nextPairings[dayDateStr]?.type !== 'UNMATCHED';
 };
