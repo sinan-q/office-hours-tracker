@@ -8,6 +8,7 @@ export const getDefaultData = () => ({
   settings: {
     minHoursPerDay: 300,
     minAttendancePercentage: 80,
+    trackLeaveBalances: false,
     leaveSettings: {
       asOfDate: new Date().toISOString().split('T')[0],
       EL: { startingBalance: 0, quarterlyAccrual: DEFAULT_LEAVE_ACCRUALS.EL },

@@ -4,7 +4,7 @@ import { calculateExceptionStats, canSelectPersonalExigency } from '../services/
 import { calculateCompOffBalances, canSelectCompOff } from '../services/compOffService';
 import { IconPlus, IconClose } from './Icons';
 
-const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffSettings, onSave, onClose }) => {
+const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffSettings, trackLeaveBalances = false, onSave, onClose }) => {
   const [status, setStatus] = useState(dayData?.status || 'EMPTY');
   const [time, setTime] = useState(dayData?.time || 0);
   const [leaveCategory, setLeaveCategory] = useState(dayData?.leaveCategory || '');
@@ -15,7 +15,7 @@ const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffS
   const excStats = calculateExceptionStats(calendarData, dayData?.date);
   const canSelectPE = canSelectPersonalExigency(calendarData, dayData?.date, dayData);
   const compOffStats = calculateCompOffBalances(compOffSettings, calendarData);
-  const canSelectCO = canSelectCompOff(compOffSettings, calendarData, dayData?.date, dayData);
+  const canSelectCO = !trackLeaveBalances || canSelectCompOff(compOffSettings, calendarData, dayData?.date, dayData);
 
   const getDefaultExceptionCategory = () => {
     if (canSelectPE) return 'PE';
@@ -220,7 +220,7 @@ const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffS
                   const type = LEAVE_TYPES[code];
                   const effAvail = getEffectiveAvailable(code);
                   const currentRemaining = leaveBalances?.[code]?.available ?? 0;
-                  const isExhausted = !isHistorical && effAvail < 0.5;
+                  const isExhausted = trackLeaveBalances && !isHistorical && effAvail < 0.5;
 
                   return (
                     <option
@@ -229,7 +229,9 @@ const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffS
                       disabled={isExhausted}
                       className={isExhausted ? 'text-[#7a8296]' : ''}
                     >
-                      {type.name} ({type.code}) — {isHistorical ? 'Historical' : `${currentRemaining} remaining`}{isExhausted ? ' (Exhausted)' : ''}
+                      {trackLeaveBalances
+                        ? `${type.name} (${type.code}) — ${isHistorical ? 'Historical' : `${currentRemaining} remaining`}${isExhausted ? ' (Exhausted)' : ''}`
+                        : `${type.name} (${type.code})`}
                     </option>
                   );
                 })}
@@ -250,8 +252,8 @@ const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffS
                   <div className="grid grid-cols-2 gap-2">
                     {(() => {
                       const effAvail = getEffectiveAvailable(leaveCategory);
-                      const isFullDisabled = !isHistorical && effAvail < 1.0;
-                      const isHalfDisabled = !isHistorical && effAvail < 0.5;
+                      const isFullDisabled = trackLeaveBalances && !isHistorical && effAvail < 1.0;
+                      const isHalfDisabled = trackLeaveBalances && !isHistorical && effAvail < 0.5;
 
                       return (
                         <>
@@ -325,7 +327,7 @@ const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffS
               </h3>
               <span className="text-[11px] text-[#7a8296] tabular-nums">
                 {exceptionCategory === 'COMP_OFF'
-                  ? `${compOffStats.available} CO days left`
+                  ? (trackLeaveBalances ? `${compOffStats.available} CO days left` : 'Untracked')
                   : `${excStats.quarterCode}: ${excStats.available}/${excStats.quota} WFH left`}
               </span>
             </div>
@@ -351,7 +353,9 @@ const DayEditModal = ({ dayData, leaveBalances, asOfDate, calendarData, compOffS
                   disabled={!canSelectCO}
                   className={!canSelectCO ? 'text-[#7a8296]' : ''}
                 >
-                  Comp Off — {compOffStats.available} available{!canSelectCO ? ' (Exhausted)' : ''}
+                  {trackLeaveBalances
+                    ? `Comp Off — ${compOffStats.available} available${!canSelectCO ? ' (Exhausted)' : ''}`
+                    : 'Comp Off'}
                 </option>
                 <option value="OTHER">
                   Other exception (Special approval)

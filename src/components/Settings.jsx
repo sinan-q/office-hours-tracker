@@ -5,6 +5,7 @@ import { IconClose } from './Icons';
 const Settings = ({ settings, onSave, onClose }) => {
   const [minHoursPerDay, setMinHoursPerDay] = useState(settings?.minHoursPerDay || 300);
   const [minAttendancePercentage, setMinAttendancePercentage] = useState(settings?.minAttendancePercentage || 80);
+  const [trackLeaveBalances, setTrackLeaveBalances] = useState(settings?.trackLeaveBalances ?? false);
 
   // Leave Settings State
   const defaultAsOfDate = settings?.leaveSettings?.asOfDate || new Date().toISOString().split('T')[0];
@@ -51,6 +52,7 @@ const Settings = ({ settings, onSave, onClose }) => {
     onSave({
       minHoursPerDay: parseInt(minHoursPerDay) || 300,
       minAttendancePercentage: parseInt(minAttendancePercentage) || 80,
+      trackLeaveBalances,
       leaveSettings: {
         asOfDate: asOfDate || new Date().toISOString().split('T')[0],
         EL: {
@@ -138,7 +140,34 @@ const Settings = ({ settings, onSave, onClose }) => {
           </div>
         </div>
 
-        {/* Section 2: Leave Tracking Configuration */}
+        {/* Section 2: Leave & Comp Off Balance Tracking Toggle */}
+        <div className="surface-card bg-[#f9fafb] p-4 mb-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-semibold text-[#111827]">
+                Track leave &amp; Comp Off balances
+              </h3>
+              <p className="text-[11px] text-[#6b7280] mt-0.5">
+                {trackLeaveBalances
+                  ? 'Advanced mode: enforce and track EL, SL, CL, FL, and Comp Off balances.'
+                  : 'Easy mode: apply Leave or Comp Off anytime without configuring balances.'}
+              </p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={trackLeaveBalances}
+                onChange={(e) => setTrackLeaveBalances(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-9 h-5 bg-[#d1d5db] rounded-full peer peer-checked:bg-[#3F51BD] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
+            </label>
+          </div>
+        </div>
+
+        {/* Section 3: Leave Tracking Configuration */}
+        {trackLeaveBalances && (
+        <>
         <div className="surface-card p-4 mb-4">
           <div className="mb-3">
             <h3 className="text-xs font-medium text-[#ededed]">
@@ -255,6 +284,8 @@ const Settings = ({ settings, onSave, onClose }) => {
             </div>
           </div>
         </div>
+        </>
+        )}
 
         {/* Action Buttons */}
         <div className="flex gap-2">

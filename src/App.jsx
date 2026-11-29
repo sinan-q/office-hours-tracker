@@ -654,6 +654,7 @@ function App() {
     );
   }
 
+  const trackLeaveBalances = appData.settings?.trackLeaveBalances ?? false;
   const leaveBalances = appData ? calculateLeaveBalances(appData.settings, appData.calendarData, getEndOfQuarter(currentDate)) : {};
   const exceptionStats = appData ? calculateExceptionStats(appData.calendarData, selectedDate || currentDate) : {};
   const compOffBalances = appData ? calculateCompOffBalances(appData.settings?.compOffSettings, appData.calendarData) : {};
@@ -746,6 +747,7 @@ function App() {
                 leaveBalances={leaveBalances}
                 exceptionStats={exceptionStats}
                 compOffBalances={compOffBalances}
+                trackLeaveBalances={trackLeaveBalances}
                 paintMode={paintMode}
                 onApplyChip={handleApplyChip}
                 onActivatePaintMode={handleActivatePaintMode}
@@ -774,6 +776,7 @@ function App() {
           leaveBalances={leaveBalances}
           exceptionStats={exceptionStats}
           compOffBalances={compOffBalances}
+          trackLeaveBalances={trackLeaveBalances}
           paintMode={paintMode}
           onApplyChip={handleApplyChip}
           onActivatePaintMode={handleActivatePaintMode}
@@ -803,6 +806,7 @@ function App() {
           asOfDate={appData.settings?.leaveSettings?.asOfDate}
           calendarData={appData.calendarData}
           compOffSettings={appData.settings?.compOffSettings}
+          trackLeaveBalances={trackLeaveBalances}
           onSave={handleSaveDay}
           onClose={() => {
             setIsModalOpen(false);

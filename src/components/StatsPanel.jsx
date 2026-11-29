@@ -14,6 +14,7 @@ import { IconChevronDown, IconClose } from './Icons';
  */
 export const StatsStrip = ({ appData, currentDate, onOpenDrawer }) => {
   const { calendarData, settings } = appData;
+  const trackLeaveBalances = settings?.trackLeaveBalances ?? false;
   const attendancePercentage = calculateAttendancePercentage(calendarData, settings, currentDate);
   const avgHoursTillYesterday = calculateAvgHoursTillYesterday(calendarData, settings, currentDate);
   const hoursBank = calculateHoursBank(calendarData, settings, currentDate);
@@ -88,7 +89,7 @@ export const StatsStrip = ({ appData, currentDate, onOpenDrawer }) => {
           </div>
         )}
 
-        {/* WFH & Comp Off */}
+        {/* WFH & Optional Leave/Comp Off */}
         <div className="flex items-center gap-4">
           <div>
             <div className="text-xs text-[#6b7280]">WFH</div>
@@ -96,18 +97,22 @@ export const StatsStrip = ({ appData, currentDate, onOpenDrawer }) => {
               {exceptionStats?.available ?? 0}
             </div>
           </div>
-          <div>
-            <div className="text-xs text-[#6b7280]">Comp off</div>
-            <div className="text-sm font-medium font-mono text-[#111827]">
-              {compOffBalances?.available ?? 0}
-            </div>
-          </div>
-          <div className="hidden sm:block">
-            <div className="text-xs text-[#6b7280]">Leaves</div>
-            <div className="text-sm font-medium font-mono text-[#4b5563]">
-              {totalLeaveDays}
-            </div>
-          </div>
+          {trackLeaveBalances && (
+            <>
+              <div>
+                <div className="text-xs text-[#6b7280]">Comp off</div>
+                <div className={`text-sm font-medium font-mono ${(compOffBalances?.available ?? 0) < 0 ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
+                  {compOffBalances?.available ?? 0}
+                </div>
+              </div>
+              <div className="hidden sm:block">
+                <div className="text-xs text-[#6b7280]">Leaves</div>
+                <div className="text-sm font-medium font-mono text-[#4b5563]">
+                  {totalLeaveDays}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -124,6 +129,7 @@ export const StatsStrip = ({ appData, currentDate, onOpenDrawer }) => {
  */
 export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
   const { calendarData, settings } = appData;
+  const trackLeaveBalances = settings?.trackLeaveBalances ?? false;
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
 
@@ -271,50 +277,54 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 text-xs">
+        <div className={`grid ${trackLeaveBalances ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5 text-xs`}>
           <div className="bg-[#f8f9fa] border border-[#e5e7eb] rounded px-2 py-1.5 flex items-center justify-between">
             <span className="text-[#6b7280]">WFH</span>
             <span className="font-mono font-medium text-[#111827]">{exceptionStats.available}/{exceptionStats.quota}</span>
           </div>
-          <div
-            className={`border rounded px-2 py-1.5 flex items-center justify-between ${
-              compOffBalances.available < 0
-                ? 'bg-[#fff5f5] border-[#fecaca]'
-                : 'bg-[#f8f9fa] border-[#e5e7eb]'
-            }`}
-          >
-            <span className="text-[#6b7280]">CO</span>
-            <span className={`font-mono font-medium ${compOffBalances.available < 0 ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
-              {compOffBalances.available}
-            </span>
-          </div>
-          {Object.keys(LEAVE_TYPES).map((code) => {
-            const avail = leaveBalances[code]?.available ?? 0;
-            const futureMin = leaveBalances[code]?.futureMin ?? null;
-            const isNegative = avail < 0;
-            const hasFutureOverdraw = !isNegative && futureMin !== null && futureMin < 0;
-            return (
+          {trackLeaveBalances && (
+            <>
               <div
-                key={code}
-                title={hasFutureOverdraw ? `Projected balance drops to ${futureMin} in a future quarter` : undefined}
                 className={`border rounded px-2 py-1.5 flex items-center justify-between ${
-                  isNegative
+                  compOffBalances.available < 0
                     ? 'bg-[#fff5f5] border-[#fecaca]'
-                    : hasFutureOverdraw
-                      ? 'bg-[#fffbeb] border-[#fde68a]'
-                      : 'bg-[#f8f9fa] border-[#e5e7eb]'
+                    : 'bg-[#f8f9fa] border-[#e5e7eb]'
                 }`}
               >
-                <span className="text-[#6b7280]">{code}</span>
-                <span className={`font-mono font-medium ${isNegative ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
-                  {avail}
-                  {hasFutureOverdraw && (
-                    <span className="ml-1 text-[10px] text-[#dc2626]">({futureMin})</span>
-                  )}
+                <span className="text-[#6b7280]">CO</span>
+                <span className={`font-mono font-medium ${compOffBalances.available < 0 ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
+                  {compOffBalances.available}
                 </span>
               </div>
-            );
-          })}
+              {Object.keys(LEAVE_TYPES).map((code) => {
+                const avail = leaveBalances[code]?.available ?? 0;
+                const futureMin = leaveBalances[code]?.futureMin ?? null;
+                const isNegative = avail < 0;
+                const hasFutureOverdraw = !isNegative && futureMin !== null && futureMin < 0;
+                return (
+                  <div
+                    key={code}
+                    title={hasFutureOverdraw ? `Projected balance drops to ${futureMin} in a future quarter` : undefined}
+                    className={`border rounded px-2 py-1.5 flex items-center justify-between ${
+                      isNegative
+                        ? 'bg-[#fff5f5] border-[#fecaca]'
+                        : hasFutureOverdraw
+                          ? 'bg-[#fffbeb] border-[#fde68a]'
+                          : 'bg-[#f8f9fa] border-[#e5e7eb]'
+                    }`}
+                  >
+                    <span className="text-[#6b7280]">{code}</span>
+                    <span className={`font-mono font-medium ${isNegative ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
+                      {avail}
+                      {hasFutureOverdraw && (
+                        <span className="ml-1 text-[10px] text-[#dc2626]">({futureMin})</span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </>
+          )}
         </div>
       </div>
     </aside>
@@ -326,6 +336,7 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
  */
 export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) => {
   const { calendarData, settings } = appData;
+  const trackLeaveBalances = settings?.trackLeaveBalances ?? false;
 
   const attendancePercentage = calculateAttendancePercentage(calendarData, settings, currentDate);
   const avgHoursTillYesterday = calculateAvgHoursTillYesterday(calendarData, settings, currentDate);
@@ -421,6 +432,7 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
           </div>
 
           {/* Leave Balances */}
+          {trackLeaveBalances && (
           <div className="surface-card p-4 bg-[#f9fafb]">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-semibold text-[#111827]">Leave balances</h3>
@@ -490,6 +502,7 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
               </p>
             )}
           </div>
+          )}
 
           {/* WFH / Personal Exigency */}
           <div className="surface-card p-4 bg-[#f9fafb]">
@@ -516,6 +529,7 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
           </div>
 
           {/* Comp Off */}
+          {trackLeaveBalances && (
           <div className="surface-card p-4 bg-[#f9fafb]">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-xs font-semibold text-[#111827]">Comp off balance</h3>
@@ -555,6 +569,7 @@ export const StatsDrawer = ({ appData, currentDate, onClose, onOpenSettings }) =
               <span>Carried forward</span>
             </div>
           </div>
+          )}
         </div>
       </div>
     </>

@@ -9,6 +9,7 @@ const ActionDock = ({
   leaveBalances,
   exceptionStats,
   compOffBalances,
+  trackLeaveBalances = false,
   paintMode,
   onApplyChip,
   onActivatePaintMode,
@@ -107,50 +108,64 @@ const ActionDock = ({
       disabled: (exceptionStats?.available ?? 0) <= 0,
       badge: `${exceptionStats?.available ?? 0}`
     },
-    {
-      id: 'EL',
-      type: 'LEAVE',
-      leaveCategory: 'EL',
-      label: 'EL',
-      dotColor: 'bg-[#f59e0b]',
-      disabled: (leaveBalances?.EL?.available ?? 0) <= 0,
-      badge: `${leaveBalances?.EL?.available ?? 0}`
-    },
-    {
-      id: 'SL',
-      type: 'LEAVE',
-      leaveCategory: 'SL',
-      label: 'SL',
-      dotColor: 'bg-[#f59e0b]',
-      disabled: (leaveBalances?.SL?.available ?? 0) <= 0,
-      badge: `${leaveBalances?.SL?.available ?? 0}`
-    },
-    {
-      id: 'CL',
-      type: 'LEAVE',
-      leaveCategory: 'CL',
-      label: 'CL',
-      dotColor: 'bg-[#f59e0b]',
-      disabled: (leaveBalances?.CL?.available ?? 0) <= 0,
-      badge: `${leaveBalances?.CL?.available ?? 0}`
-    },
-    {
-      id: 'FL',
-      type: 'LEAVE',
-      leaveCategory: 'FL',
-      label: 'FL',
-      dotColor: 'bg-[#f59e0b]',
-      disabled: (leaveBalances?.FL?.available ?? 0) <= 0,
-      badge: `${leaveBalances?.FL?.available ?? 0}`
-    },
+    ...(trackLeaveBalances
+      ? [
+          {
+            id: 'EL',
+            type: 'LEAVE',
+            leaveCategory: 'EL',
+            label: 'EL',
+            dotColor: 'bg-[#f59e0b]',
+            disabled: (leaveBalances?.EL?.available ?? 0) <= 0,
+            badge: `${leaveBalances?.EL?.available ?? 0}`
+          },
+          {
+            id: 'SL',
+            type: 'LEAVE',
+            leaveCategory: 'SL',
+            label: 'SL',
+            dotColor: 'bg-[#f59e0b]',
+            disabled: (leaveBalances?.SL?.available ?? 0) <= 0,
+            badge: `${leaveBalances?.SL?.available ?? 0}`
+          },
+          {
+            id: 'CL',
+            type: 'LEAVE',
+            leaveCategory: 'CL',
+            label: 'CL',
+            dotColor: 'bg-[#f59e0b]',
+            disabled: (leaveBalances?.CL?.available ?? 0) <= 0,
+            badge: `${leaveBalances?.CL?.available ?? 0}`
+          },
+          {
+            id: 'FL',
+            type: 'LEAVE',
+            leaveCategory: 'FL',
+            label: 'FL',
+            dotColor: 'bg-[#f59e0b]',
+            disabled: (leaveBalances?.FL?.available ?? 0) <= 0,
+            badge: `${leaveBalances?.FL?.available ?? 0}`
+          }
+        ]
+      : [
+          {
+            id: 'LEAVE',
+            type: 'LEAVE',
+            leaveCategory: null,
+            label: 'Leave',
+            dotColor: 'bg-[#f59e0b]',
+            disabled: false,
+            badge: null
+          }
+        ]),
     {
       id: 'COMP_OFF',
       type: 'EXCEPTION',
       exceptionCategory: 'COMP_OFF',
       label: 'CO',
       dotColor: 'bg-[#4cc38a]',
-      disabled: (compOffBalances?.available ?? 0) <= 0,
-      badge: `${compOffBalances?.available ?? 0}`
+      disabled: trackLeaveBalances ? (compOffBalances?.available ?? 0) <= 0 : false,
+      badge: trackLeaveBalances ? `${compOffBalances?.available ?? 0}` : null
     },
     {
       id: 'NO_SHOW',
