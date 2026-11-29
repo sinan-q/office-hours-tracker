@@ -9,6 +9,54 @@ import { calculateExceptionStats } from '../services/exceptionService';
 import { calculateCompOffBalances } from '../services/compOffService';
 import { IconChevronDown, IconClose } from './Icons';
 
+const formatCoDate = (dateStr) => {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+};
+
+const CompOffTooltip = ({ compOffBalances, position = 'top-right' }) => {
+  const remainingOpening = compOffBalances?.remainingOpening ?? 0;
+  const availableEarnedDates = compOffBalances?.availableEarnedDates ?? [];
+  const hasAny = remainingOpening > 0 || availableEarnedDates.length > 0;
+
+  const posClass = position === 'bottom-left'
+    ? 'top-full left-0 mt-1.5'
+    : 'bottom-full right-0 mb-1.5';
+
+  return (
+    <div
+      role="tooltip"
+      className={`pointer-events-none opacity-0 group-hover/co:opacity-100 transition-opacity duration-150 absolute ${posClass} z-30 w-52 rounded-lg bg-[#111827] text-white text-[11px] shadow-lg p-2.5 text-left`}
+    >
+      <div className="font-semibold text-[#e5e7eb] mb-1">Available CO</div>
+      {!hasAny ? (
+        <div className="text-[#9ca3af]">No available CO dates</div>
+      ) : (
+        <ul className="space-y-1">
+          {remainingOpening > 0 && (
+            <li className="flex items-center justify-between text-[#d1d5db]">
+              <span>Opening balance</span>
+              <span className="font-mono text-white">×{remainingOpening}</span>
+            </li>
+          )}
+          {availableEarnedDates.map((dateStr) => (
+            <li key={dateStr} className="font-mono text-[#e5e7eb]">
+              {formatCoDate(dateStr)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 /**
  * StatsStrip — Compact inline metric row (always visible above calendar)
  */
@@ -99,11 +147,12 @@ export const StatsStrip = ({ appData, currentDate, onOpenDrawer }) => {
           </div>
           {trackLeaveBalances && (
             <>
-              <div>
+              <div className="relative group/co">
                 <div className="text-xs text-[#6b7280]">Comp off</div>
                 <div className={`text-sm font-medium font-mono ${(compOffBalances?.available ?? 0) < 0 ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
                   {compOffBalances?.available ?? 0}
                 </div>
+                <CompOffTooltip compOffBalances={compOffBalances} position="bottom-left" />
               </div>
               <div className="hidden sm:block">
                 <div className="text-xs text-[#6b7280]">Leaves</div>
@@ -285,7 +334,7 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
           {trackLeaveBalances && (
             <>
               <div
-                className={`border rounded px-2 py-1.5 flex items-center justify-between ${
+                className={`relative group/co border rounded px-2 py-1.5 flex items-center justify-between cursor-default ${
                   compOffBalances.available < 0
                     ? 'bg-[#fff5f5] border-[#fecaca]'
                     : 'bg-[#f8f9fa] border-[#e5e7eb]'
@@ -295,6 +344,7 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
                 <span className={`font-mono font-medium ${compOffBalances.available < 0 ? 'text-[#dc2626]' : 'text-[#111827]'}`}>
                   {compOffBalances.available}
                 </span>
+                <CompOffTooltip compOffBalances={compOffBalances} position="top-right" />
               </div>
               {Object.keys(LEAVE_TYPES).map((code) => {
                 const avail = leaveBalances[code]?.available ?? 0;

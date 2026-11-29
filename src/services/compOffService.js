@@ -30,7 +30,11 @@ const buildFifoPairings = (startingBalance, earnedDates, usedDates) => {
     }
   }
 
-  return pairings;
+  return {
+    pairings,
+    remainingOpening,
+    availableEarnedDates: earnedDates.slice(earnedIdx)
+  };
 };
 
 /**
@@ -83,7 +87,7 @@ export const calculateCompOffBalances = (compOffSettings = {}, calendarData = {}
   const earned = earnedDates.length;
   const used = usedDates.length;
   const available = startingBalance + earned - used;
-  const pairings = buildFifoPairings(startingBalance, earnedDates, usedDates);
+  const { pairings, remainingOpening, availableEarnedDates } = buildFifoPairings(startingBalance, earnedDates, usedDates);
 
   return {
     startingBalance,
@@ -94,7 +98,9 @@ export const calculateCompOffBalances = (compOffSettings = {}, calendarData = {}
     isExhausted: available <= 0,
     earnedDates,
     usedDates,
-    pairings
+    pairings,
+    remainingOpening,
+    availableEarnedDates
   };
 };
 
@@ -124,6 +130,6 @@ export const canSelectCompOff = (compOffSettings = {}, calendarData = {}, dayDat
   }
 
   const nextUsedDates = [...stats.usedDates, dayDateStr].sort();
-  const nextPairings = buildFifoPairings(stats.startingBalance, stats.earnedDates, nextUsedDates);
+  const { pairings: nextPairings } = buildFifoPairings(stats.startingBalance, stats.earnedDates, nextUsedDates);
   return nextPairings[dayDateStr]?.type !== 'UNMATCHED';
 };
