@@ -196,28 +196,39 @@ export const WfoIndexSidebar = ({ appData, currentDate, onOpenSettings }) => {
               )}
             </div>
 
-            <div className="p-3 flex items-center justify-around gap-1">
+            <div className="p-2.5 flex items-center justify-around gap-1">
               {monthStats.map((m) => {
                 const pct = m.pct ?? 0;
                 const isBelowTarget = m.rawPct !== null && m.rawPct < targetPct;
                 const ringColor = isBelowTarget ? 'rgb(220, 38, 38)' : 'rgb(79, 133, 217)';
                 const isSelectedMonth = m.m === month && m.y === year;
                 return (
-                  <div key={m.label} className="flex flex-col items-center gap-1.5">
+                  <div
+                    key={m.label}
+                    className={`flex flex-col items-center gap-1.5 px-2.5 py-2 rounded-xl transition-colors ${
+                      isSelectedMonth ? 'bg-[#eef2ff] ring-1 ring-[#3F51BD]/30' : ''
+                    }`}
+                  >
                     <div
                       role="img"
                       aria-label={`${m.label} WFO index ${m.pct !== null ? `${pct}%` : 'not available'}`}
                       title={m.rawPct !== null ? `${m.label}: ${m.rawPct.toFixed(2)}%` : `${m.label}: N/A`}
-                      className="progress-ring"
+                      className={`progress-ring ${isSelectedMonth ? 'ring-2 ring-[#3F51BD]/35 ring-offset-2' : ''}`}
                       style={{
                         background: `conic-gradient(${ringColor} ${pct}%, rgb(233, 233, 233) ${pct}%)`
                       }}
                     >
-                      <span className="progress-value font-mono">
+                      <span className={`progress-value font-mono ${isSelectedMonth ? '!font-semibold !text-[#111827]' : ''}`}>
                         {m.pct !== null ? `${pct}%` : '—'}
                       </span>
                     </div>
-                    <span className={`text-xs ${isSelectedMonth ? 'font-semibold text-[#3F51BD]' : 'text-[#6b7280]'}`}>
+                    <span
+                      className={
+                        isSelectedMonth
+                          ? 'text-[11px] font-semibold bg-[#3F51BD] text-white px-2 py-0.5 rounded-full leading-tight'
+                          : 'text-xs text-[#6b7280]'
+                      }
+                    >
                       {m.label}
                     </span>
                   </div>
