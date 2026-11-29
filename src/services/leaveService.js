@@ -2,14 +2,27 @@
  * Leave Management and Tracking Service
  * 
  * Rules:
- * - Quarterly accruals happen on Jan 1, Apr 1, Jul 1, Oct 1.
+ * - Quarterly accruals for EL, SL, CL happen on Jan 1, Apr 1, Jul 1, Oct 1.
+ * - FL credits yearly on Jan 1 and lapses on December 31 (resets to 0 before January 1 new CY credit).
  * - EL & SL: Carry forward across years, capped at absolute ceiling of 45 days.
  * - CL: Lapses on March 31 (resets to 0 before April 1 new FY credit).
- * - FL: Lapses on December 31 (resets to 0 before January 1 new CY credit).
  * - Half-day option (0.5 deduction) available for EL, SL, CL. FL is full day (1.0) only.
  * - Baseline Date: Only leaves taken strictly after the baseline date (date > asOfDate)
  *   are deducted from balances.
  */
+
+export const DEFAULT_LEAVE_ACCRUALS = {
+  EL: 4,
+  SL: 2.5,
+  CL: 1.75,
+  FL: 2
+};
+
+const resolveAccrual = (value, fallback) => {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
 
 export const LEAVE_TYPES = {
   EL: {
@@ -96,10 +109,10 @@ export const calculateLeaveBalances = (settings, calendarData, targetDate = new 
   const startingCL = parseFloat(leaveSettings?.CL?.startingBalance) || 0;
   const startingFL = parseFloat(leaveSettings?.FL?.startingBalance) || 0;
 
-  const accrualEL = parseFloat(leaveSettings?.EL?.quarterlyAccrual) || 0;
-  const accrualSL = parseFloat(leaveSettings?.SL?.quarterlyAccrual) || 0;
-  const accrualCL = parseFloat(leaveSettings?.CL?.quarterlyAccrual) || 0;
-  const accrualFL = parseFloat(leaveSettings?.FL?.quarterlyAccrual) || 0;
+  const accrualEL = resolveAccrual(leaveSettings?.EL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.EL);
+  const accrualSL = resolveAccrual(leaveSettings?.SL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.SL);
+  const accrualCL = resolveAccrual(leaveSettings?.CL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.CL);
+  const accrualFL = resolveAccrual(leaveSettings?.FL?.quarterlyAccrual, DEFAULT_LEAVE_ACCRUALS.FL);
 
   // Build a timeline of all events strictly after asOfDate up to targetDate
   const events = [];
@@ -189,8 +202,10 @@ export const calculateLeaveBalances = (settings, calendarData, targetDate = new 
       runningCL += accrualCL;
       totalAccrued.CL += accrualCL;
 
-      runningFL += accrualFL;
-      totalAccrued.FL += accrualFL;
+      if (ev.isJan1) {
+        runningFL += accrualFL;
+        totalAccrued.FL += accrualFL;
+      }
     } else if (ev.type === 'LEAVE_TAKEN') {
       const cat = ev.category;
       const dur = ev.duration;

@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { DEFAULT_LEAVE_ACCRUALS } from './leaveService';
 
 const TABLE_NAME = 'office_hours_data';
 const DEFAULT_ID = 'default';
@@ -9,10 +10,10 @@ export const getDefaultData = () => ({
     minAttendancePercentage: 80,
     leaveSettings: {
       asOfDate: new Date().toISOString().split('T')[0],
-      EL: { startingBalance: 0, quarterlyAccrual: 0 },
-      SL: { startingBalance: 0, quarterlyAccrual: 0 },
-      CL: { startingBalance: 0, quarterlyAccrual: 0 },
-      FL: { startingBalance: 0, quarterlyAccrual: 0 }
+      EL: { startingBalance: 0, quarterlyAccrual: DEFAULT_LEAVE_ACCRUALS.EL },
+      SL: { startingBalance: 0, quarterlyAccrual: DEFAULT_LEAVE_ACCRUALS.SL },
+      CL: { startingBalance: 0, quarterlyAccrual: DEFAULT_LEAVE_ACCRUALS.CL },
+      FL: { startingBalance: 0, quarterlyAccrual: DEFAULT_LEAVE_ACCRUALS.FL }
     }
   },
   calendarData: {},

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LEAVE_TYPES } from '../services/leaveService';
+import { LEAVE_TYPES, DEFAULT_LEAVE_ACCRUALS } from '../services/leaveService';
 import { IconClose } from './Icons';
 
 const Settings = ({ settings, onSave, onClose }) => {
@@ -13,19 +13,19 @@ const Settings = ({ settings, onSave, onClose }) => {
   const [leaveBalances, setLeaveBalances] = useState({
     EL: {
       startingBalance: settings?.leaveSettings?.EL?.startingBalance ?? 0,
-      quarterlyAccrual: settings?.leaveSettings?.EL?.quarterlyAccrual ?? 0
+      quarterlyAccrual: settings?.leaveSettings?.EL?.quarterlyAccrual ?? DEFAULT_LEAVE_ACCRUALS.EL
     },
     SL: {
       startingBalance: settings?.leaveSettings?.SL?.startingBalance ?? 0,
-      quarterlyAccrual: settings?.leaveSettings?.SL?.quarterlyAccrual ?? 0
+      quarterlyAccrual: settings?.leaveSettings?.SL?.quarterlyAccrual ?? DEFAULT_LEAVE_ACCRUALS.SL
     },
     CL: {
       startingBalance: settings?.leaveSettings?.CL?.startingBalance ?? 0,
-      quarterlyAccrual: settings?.leaveSettings?.CL?.quarterlyAccrual ?? 0
+      quarterlyAccrual: settings?.leaveSettings?.CL?.quarterlyAccrual ?? DEFAULT_LEAVE_ACCRUALS.CL
     },
     FL: {
       startingBalance: settings?.leaveSettings?.FL?.startingBalance ?? 0,
-      quarterlyAccrual: settings?.leaveSettings?.FL?.quarterlyAccrual ?? 0
+      quarterlyAccrual: settings?.leaveSettings?.FL?.quarterlyAccrual ?? DEFAULT_LEAVE_ACCRUALS.FL
     }
   });
 
@@ -145,7 +145,7 @@ const Settings = ({ settings, onSave, onClose }) => {
               Leave tracking and accrual
             </h3>
             <p className="text-[11px] text-[#7a8296] mt-0.5">
-              Leaves increment quarterly on Jan 1, Apr 1, Jul 1, Oct 1
+              EL, SL, CL accrue quarterly (Jan 1, Apr 1, Jul 1, Oct 1). FL credits yearly on Jan 1.
             </p>
           </div>
 
@@ -185,7 +185,7 @@ const Settings = ({ settings, onSave, onClose }) => {
                       </label>
                       <input
                         type="number"
-                        step="0.5"
+                        step="0.25"
                         min="0"
                         max={type.maxCap || undefined}
                         value={leaveBalances[key].startingBalance}
@@ -196,11 +196,11 @@ const Settings = ({ settings, onSave, onClose }) => {
                     </div>
                     <div>
                       <label className="block text-[10px] text-[#7a8296] mb-1">
-                        Quarterly accrual (+days)
+                        {key === 'FL' ? 'Yearly accrual (+days, Jan 1)' : 'Quarterly accrual (+days)'}
                       </label>
                       <input
                         type="number"
-                        step="0.5"
+                        step="0.25"
                         min="0"
                         value={leaveBalances[key].quarterlyAccrual}
                         onChange={(e) => handleLeaveFieldChange(key, 'quarterlyAccrual', e.target.value)}
