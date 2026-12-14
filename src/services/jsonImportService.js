@@ -51,6 +51,29 @@ const mapStatus = (dayStatus, backgroundStatus, dayName, dateStr) => {
   return 'EMPTY';
 };
 
+const extractAttendanceArray = (jsonData) => {
+  if (Array.isArray(jsonData)) return jsonData;
+  if (jsonData && typeof jsonData === 'object' && Array.isArray(jsonData.attendanceDetails)) {
+    return jsonData.attendanceDetails;
+  }
+  return null;
+};
+
+/**
+ * Validate and normalize parsed import JSON into either a company attendance array
+ * or an exported backup object.
+ */
+export const parseImportPayload = (jsonData) => {
+  const attendanceArray = extractAttendanceArray(jsonData);
+  if (attendanceArray) {
+    return { data: attendanceArray, isExportFormat: false };
+  }
+  if (jsonData && typeof jsonData === 'object' && jsonData.settings && jsonData.calendarData) {
+    return { data: jsonData, isExportFormat: true };
+  }
+  throw new Error('Invalid JSON format. Expected company array, { attendanceDetails: [...] }, or exported backup object');
+};
+
 /**
  * Check if the imported data or existing calendar data has dates after today
  */
@@ -58,9 +81,10 @@ export const checkHasUpcomingDays = (jsonData, existingCalendarData) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  if (Array.isArray(jsonData)) {
-    // 1. Check if any entry in jsonData is in the future
-    for (const entry of jsonData) {
+  const attendanceArray = extractAttendanceArray(jsonData);
+  if (attendanceArray) {
+    // 1. Check if any entry in attendanceArray is in the future
+    for (const entry of attendanceArray) {
       if (entry?.date) {
         const [y, m, d] = entry.date.split('-').map(Number);
         if (y && m && d) {
@@ -71,9 +95,9 @@ export const checkHasUpcomingDays = (jsonData, existingCalendarData) => {
       }
     }
 
-    // 2. Check if existingCalendarData has future entries in any months touched by jsonData
+    // 2. Check if existingCalendarData has future entries in any months touched by attendanceArray
     const touchedMonths = new Set();
-    for (const entry of jsonData) {
+    for (const entry of attendanceArray) {
       if (entry?.date) {
         const [y, m] = entry.date.split('-');
         if (y && m) touchedMonths.add(`${y}-${m}`);
@@ -135,8 +159,9 @@ export const checkHasUpcomingDays = (jsonData, existingCalendarData) => {
 export const processImportedJson = (jsonData, existingData, options = {}) => {
   const { replaceUpcomingAsEmpty = false } = options;
   const newCalendarData = { ...existingData?.calendarData };
+  const entries = extractAttendanceArray(jsonData);
 
-  if (!Array.isArray(jsonData)) {
+  if (!entries) {
     throw new Error('Invalid JSON format: Expected an array of day entries');
   }
 
@@ -146,7 +171,7 @@ export const processImportedJson = (jsonData, existingData, options = {}) => {
   // Keep track of touched months in case we need to reset all upcoming days in those months
   const touchedMonths = new Set();
 
-  jsonData.forEach((entry) => {
+  entries.forEach((entry) => {
     const { date, dayStatus, backgroundStatus, dayName, swipeDtls } = entry;
 
     if (!date) {
@@ -227,7 +252,9 @@ export const processImportedJson = (jsonData, existingData, options = {}) => {
     }
 
     // Determine time value - parse from swipeDtls[0].timeSpentCategory (e.g., "3-5" -> 3 hours -> 180 minutes)
+    // and extract swipeLocation if present
     let time = null;
+    let location = null;
     if (swipeDtls && Array.isArray(swipeDtls) && swipeDtls.length > 0) {
       const timeCat = swipeDtls[0].timeSpentCategory;
       if (timeCat && typeof timeCat === 'string') {
@@ -237,6 +264,10 @@ export const processImportedJson = (jsonData, existingData, options = {}) => {
           // If extracted hour is 0, set to 1 minute, otherwise convert to minutes
           time = hours === 0 ? 1 : hours * 60;
         }
+      }
+      const swipeLoc = swipeDtls.find((s) => s?.swipeLocation?.trim())?.swipeLocation?.trim();
+      if (swipeLoc) {
+        location = swipeLoc;
       }
     }
 
@@ -285,6 +316,7 @@ export const processImportedJson = (jsonData, existingData, options = {}) => {
     newCalendarData[year][month][day] = {
       status: internalStatus,
       time: time,
+      location: location,
       originalStatus: originalStatus,
       leaveCategory: leaveCategory,
       leaveDuration: leaveDuration,

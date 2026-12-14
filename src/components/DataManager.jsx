@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { processImportedJson, checkHasUpcomingDays } from '../services/jsonImportService';
+import { processImportedJson, checkHasUpcomingDays, parseImportPayload } from '../services/jsonImportService';
 import { saveData, getData } from '../services/unifiedStorageService';
 import { IconClose, IconCalendar, IconUpload, IconDownload } from './Icons';
 
@@ -135,6 +135,16 @@ const DataManager = ({ appData, onImport, onClose }) => {
     }
   };
 
+  const handleParsedJson = async (rawJson) => {
+    const { data: jsonData, isExportFormat } = parseImportPayload(rawJson);
+    const hasUpcoming = checkHasUpcomingDays(jsonData, appData?.calendarData);
+    if (hasUpcoming) {
+      setPendingImport({ jsonData, isExportFormat });
+    } else {
+      await executeImport(jsonData, isExportFormat, false);
+    }
+  };
+
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -142,21 +152,7 @@ const DataManager = ({ appData, onImport, onClose }) => {
 
     try {
       const text = await file.text();
-      const jsonData = JSON.parse(text);
-      
-      const isArray = Array.isArray(jsonData);
-      const isExportFormat = !isArray && jsonData.settings && jsonData.calendarData;
-
-      if (!isArray && !isExportFormat) {
-        throw new Error('Invalid JSON format. Expected company array or exported backup object');
-      }
-
-      const hasUpcoming = checkHasUpcomingDays(jsonData, appData?.calendarData);
-      if (hasUpcoming) {
-        setPendingImport({ jsonData, isExportFormat });
-      } else {
-        await executeImport(jsonData, isExportFormat, false);
-      }
+      await handleParsedJson(JSON.parse(text));
     } catch (error) {
       console.error('Error importing JSON:', error);
       setErrorMessage(error.message || 'Failed to parse JSON file');
@@ -175,21 +171,7 @@ const DataManager = ({ appData, onImport, onClose }) => {
     }
 
     try {
-      const jsonData = JSON.parse(pastedJson);
-      
-      const isArray = Array.isArray(jsonData);
-      const isExportFormat = !isArray && jsonData.settings && jsonData.calendarData;
-
-      if (!isArray && !isExportFormat) {
-        throw new Error('Invalid JSON format. Expected company array or exported backup object');
-      }
-
-      const hasUpcoming = checkHasUpcomingDays(jsonData, appData?.calendarData);
-      if (hasUpcoming) {
-        setPendingImport({ jsonData, isExportFormat });
-      } else {
-        await executeImport(jsonData, isExportFormat, false);
-      }
+      await handleParsedJson(JSON.parse(pastedJson));
     } catch (error) {
       console.error('Error parsing pasted JSON:', error);
       setErrorMessage(error.message || 'Invalid JSON syntax');
